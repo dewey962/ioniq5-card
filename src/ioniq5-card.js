@@ -8,7 +8,7 @@
  * kia_uvo integration; anything your account does not expose is simply hidden.
  */
 
-const IONIQ5_CARD_VERSION = '1.1.0';
+const IONIQ5_CARD_VERSION = '1.1.0-lightblue-preheat-stop-pulse';
 
 const ICONS = __ICONS__;
 
@@ -25,6 +25,8 @@ const SLOTS = {
   limit_dc:        ['number', 'ev_charge_limits_dc', 'dc_charging_limit'],
   lock:            ['lock', 'door_lock', 'door_lock'],
   unlocked:        ['binary_sensor', 'is_locked', 'locked'],
+  preheat:         ['script', 'preheat', 'preheat'],
+  stop_charge:     ['button', 'stop_charging', 'stop_charging'],
   climate_on:      ['binary_sensor', 'air_control_is_on', 'air_conditioner'],
   set_temp:        ['sensor', 'air_temperature', 'set_temperature'],
   defrost:         ['binary_sensor', 'defrost_is_on', 'defrost'],
@@ -61,16 +63,19 @@ const OPENINGS = {
   win_fl: 'Window', win_fr: 'Window', win_rl: 'Window', win_rr: 'Window',
 };
 
-const DEFAULT_CHIPS = ['alerts', 'lock', 'climate', 'aux_battery', 'location', 'outside_temp', 'odometer', 'soh', 'updated'];
+/* how long the preheat chip stays red after the script starts */
+const PREHEAT_MS = 15 * 60000;
+
+const DEFAULT_CHIPS = ['alerts', 'lock', 'preheat', 'stop_charge', 'climate', 'aux_battery', 'location', 'outside_temp', 'odometer', 'soh', 'updated'];
 
 /* An original, stylised crossover — swap in a photo of your own car with `image:` */
 const CAR_SVG = `
 <svg viewBox="0 20 400 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
     <linearGradient id="ev-body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".55" stop-color="#f5f3ef"/>
-      <stop offset="1" stop-color="#d9d5ce"/>
+      <stop offset="0" stop-color="#eaf6fc"/>
+      <stop offset=".55" stop-color="#a9dcf0"/>
+      <stop offset="1" stop-color="#5fb8de"/>
     </linearGradient>
     <linearGradient id="ev-glass" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#3b4149"/>
@@ -156,6 +161,7 @@ const css = String.raw;
 const STYLES = css`
   :host {
     --ev-accent: #e8964a;
+    --ev-port: #e8964a;
     --ev-low: #e0604c;
     --ev-warn: #e0604c;
     --ev-ok: #6fae7c;
@@ -315,8 +321,8 @@ const STYLES = css`
     position: absolute;
     width: 10px; height: 10px; margin: -5px 0 0 -5px;
     border-radius: 50%;
-    background: var(--ev-accent);
-    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--ev-accent) 70%, transparent);
+    background: var(--ev-port);
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--ev-port) 70%, transparent);
     opacity: 0; transform: scale(.4);
     transition: opacity .6s ease, transform .6s ease;
     pointer-events: none;
@@ -359,7 +365,7 @@ const STYLES = css`
   .dark .lamp-tail, .dark .lamp-dot.tail { animation-delay: .25s; }
   .state-charging .port::after {
     content: ''; position: absolute; inset: -6px; border-radius: 50%;
-    border: 2px solid var(--ev-accent);
+    border: 2px solid var(--ev-port);
     animation: ping 1.8s cubic-bezier(0, 0, .2, 1) infinite;
   }
 
@@ -477,6 +483,16 @@ const STYLES = css`
   .chip.warn svg { fill: var(--ev-warn); opacity: 1; }
   .chip.active { background: color-mix(in srgb, var(--ev-accent) 24%, var(--ev-surface)); }
   .chip.active svg { fill: var(--ev-accent); opacity: 1; }
+  .chip.hot { background: #d93025; color: #fff; }
+  .chip.hot svg { opacity: 1; }
+  /* green overlay behind the label, so it can pulse without touching the chip's own entry animation */
+  .chip.pulse { position: relative; isolation: isolate; }
+  .chip.pulse svg { opacity: 1; }
+  .chip.pulse::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: #4caf50; opacity: .4;
+    animation: chip-pulse 2s ease-in-out infinite;
+  }
   .chip.stale { opacity: .7; }
   .chip.spin svg { animation: spin 1s linear infinite; }
 
@@ -498,6 +514,7 @@ const STYLES = css`
     100% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--ev-accent) 0%, transparent); }
   }
   @keyframes level-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+  @keyframes chip-pulse { 0%, 100% { opacity: .12; } 50% { opacity: .65; } }
   @keyframes chip-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes lamp-on { 0% { opacity: 0; } 12% { opacity: .9; } 18% { opacity: .15; } 30% { opacity: 1; } 100% { opacity: 1; } }
@@ -562,7 +579,7 @@ class Ioniq5Card extends HTMLElement {
   connectedCallback() {
     this._tick = setInterval(() => { this._chipSig = null; this._sig = null; if (this._hass) this.hass = this._hass; }, 60000);
   }
-  disconnectedCallback() { clearInterval(this._tick); if (this._ro) this._ro.disconnect(); }
+  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._preheatTimer); if (this._ro) this._ro.disconnect(); }
 
   /* where the headlamp sits inside the hero, so the beam can start there */
   _placeBeam() {
@@ -710,12 +727,16 @@ class Ioniq5Card extends HTMLElement {
     };
     if (c.accent_color) this.style.setProperty('--ev-accent', c.accent_color);
     else this.style.removeProperty('--ev-accent');
+    if (c.port_color) this.style.setProperty('--ev-port', c.port_color);
+    else this.style.removeProperty('--ev-port');
 
     this.shadowRoot.addEventListener('click', (ev) => {
       const t = ev.composedPath().find((n) => n.dataset && n.dataset.act);
       if (!t) return;
       const act = t.dataset.act;
       if (act === 'refresh') return this._refresh(t);
+      if (act === 'preheat') return this._preheat();
+      if (act === 'stop_charge') return this._stopCharge();
       if (act === 'hero') return this._moreInfo(this._map.location || this._map.battery);
       if (act === 'battery') return this._moreInfo(this._map.battery);
       if (act === 'entity') return this._moreInfo(t.dataset.entity);
@@ -746,6 +767,18 @@ class Ioniq5Card extends HTMLElement {
     this._hass.callService('kia_uvo', 'update', { device_id: this._deviceId })
       .catch(() => {})
       .finally(() => setTimeout(() => chip.classList.remove('spin'), 900));
+  }
+
+  _preheat() {
+    const s = this._s('preheat');
+    if (!this._ok(s) || s.state === 'on') return;
+    this._haptic();
+    this._hass.callService('script', 'turn_on', {}, { entity_id: this._map.preheat }).catch(() => {});
+  }
+
+  _stopCharge() {
+    this._haptic();
+    this._hass.callService('button', 'press', {}, { entity_id: this._map.stop_charge }).catch(() => {});
   }
 
   _tween(key, el, to, digits = 0) {
@@ -928,6 +961,24 @@ class Ioniq5Card extends HTMLElement {
           if (locked != null) {
             add({ icon: locked ? 'lock' : 'lockOpenVariant', text: locked ? 'Locked' : 'Unlocked',
               cls: locked ? '' : 'warn', entity: this._map.lock || this._map.unlocked });
+          }
+          break;
+        }
+        case 'preheat': {
+          const s = this._s('preheat');
+          if (!this._ok(s)) break;
+          const left = Date.parse(s.attributes.last_triggered) + PREHEAT_MS - Date.now();
+          const hot = left > 0;
+          clearTimeout(this._preheatTimer);
+          if (hot) this._preheatTimer = setTimeout(() => { this._sig = null; this.hass = this._hass; }, left + 50);
+          add({ icon: 'heatWave', text: 'Preheat', cls: hot ? 'hot' : '', act: 'preheat', entity: this._map.preheat });
+          break;
+        }
+        case 'stop_charge': {
+          // a button that was never pressed is `unknown`, so only `unavailable` hides it
+          const b = this._s('stop_charge');
+          if (b && b.state !== 'unavailable' && this._on('charging') === true) {
+            add({ icon: 'stopCircleOutline', text: 'Stop charging', cls: 'pulse', act: 'stop_charge', entity: this._map.stop_charge });
           }
           break;
         }
