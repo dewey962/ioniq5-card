@@ -98,6 +98,7 @@ Every option is optional.
 | `charge_port_position` | built-in drawing only | `x% y%`; glows when plugged in and pulses while charging |
 | `lights` | `auto` | `auto` (follows dark mode), `on` or `off` |
 | `accent_color` | `#e8964a` | Battery fill, charging glow, status dot, active buttons |
+| `port_color` | `#e8964a` | Charge port dot, glow and pulse |
 | `chips` | all, in the order below | Which status buttons to show, and in what order |
 | `aux_battery_warning` | `60` | The 12V button turns red below this % |
 | `show_ok` | `false` | Also show "All closed", "Tires OK", and Health when it has no value |
@@ -161,6 +162,7 @@ The card also follows Bubble Card's variables if your theme sets them.
 | Variable | Default | Controls |
 |---|---|---|
 | `--ev-accent` | `#e8964a` | Same as `accent_color` |
+| `--ev-port` | `#e8964a` | Same as `port_color` |
 | `--ev-low` | `#e0604c` | Battery fill at 20% or below |
 | `--ev-warn` | `#e0604c` | Warning buttons |
 | `--ev-text-width` | `108px` | Width of the text column; the car fills the rest |

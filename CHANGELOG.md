@@ -3,6 +3,8 @@
 ## Unreleased
 - `preheat` status button: runs a script you choose with `entities: preheat:`, and turns red for
   15 minutes after the script starts.
+- `port_color` option for the charge port, separate from `accent_color`.
+- The built-in car drawing is now light blue.
 
 ## 1.1.0
 - Optional custom car image with `car_position: left` layout.

@@ -8,7 +8,7 @@
  * kia_uvo integration; anything your account does not expose is simply hidden.
  */
 
-const IONIQ5_CARD_VERSION = '1.1.0';
+const IONIQ5_CARD_VERSION = '1.1.0-lightblue-preheat';
 
 const ICONS = __ICONS__;
 
@@ -72,9 +72,9 @@ const CAR_SVG = `
 <svg viewBox="0 20 400 150" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
     <linearGradient id="ev-body" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".55" stop-color="#f5f3ef"/>
-      <stop offset="1" stop-color="#d9d5ce"/>
+      <stop offset="0" stop-color="#eaf6fc"/>
+      <stop offset=".55" stop-color="#a9dcf0"/>
+      <stop offset="1" stop-color="#5fb8de"/>
     </linearGradient>
     <linearGradient id="ev-glass" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#3b4149"/>
@@ -160,6 +160,7 @@ const css = String.raw;
 const STYLES = css`
   :host {
     --ev-accent: #e8964a;
+    --ev-port: #e8964a;
     --ev-low: #e0604c;
     --ev-warn: #e0604c;
     --ev-ok: #6fae7c;
@@ -319,8 +320,8 @@ const STYLES = css`
     position: absolute;
     width: 10px; height: 10px; margin: -5px 0 0 -5px;
     border-radius: 50%;
-    background: var(--ev-accent);
-    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--ev-accent) 70%, transparent);
+    background: var(--ev-port);
+    box-shadow: 0 0 10px 2px color-mix(in srgb, var(--ev-port) 70%, transparent);
     opacity: 0; transform: scale(.4);
     transition: opacity .6s ease, transform .6s ease;
     pointer-events: none;
@@ -363,7 +364,7 @@ const STYLES = css`
   .dark .lamp-tail, .dark .lamp-dot.tail { animation-delay: .25s; }
   .state-charging .port::after {
     content: ''; position: absolute; inset: -6px; border-radius: 50%;
-    border: 2px solid var(--ev-accent);
+    border: 2px solid var(--ev-port);
     animation: ping 1.8s cubic-bezier(0, 0, .2, 1) infinite;
   }
 
@@ -716,6 +717,8 @@ class Ioniq5Card extends HTMLElement {
     };
     if (c.accent_color) this.style.setProperty('--ev-accent', c.accent_color);
     else this.style.removeProperty('--ev-accent');
+    if (c.port_color) this.style.setProperty('--ev-port', c.port_color);
+    else this.style.removeProperty('--ev-port');
 
     this.shadowRoot.addEventListener('click', (ev) => {
       const t = ev.composedPath().find((n) => n.dataset && n.dataset.act);
