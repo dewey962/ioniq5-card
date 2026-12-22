@@ -14,6 +14,7 @@ const ICONS = [
   'mdiSnowflake', 'mdiWiperWash', 'mdiCarBrakeAlert', 'mdiEvStation', 'mdiSteering',
   'mdiCarElectric', 'mdiBatteryCharging', 'mdiBattery', 'mdiPowerPlug', 'mdiCarDefrostFront',
   'mdiClockOutline', 'mdiCarWindshield', 'mdiHeatWave',
+  'mdiStopCircleOutline',
 ];
 
 const icons = {};

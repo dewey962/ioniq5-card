@@ -28,6 +28,7 @@ surfaces and theme-aware colours, with a warm accent.
   battery, location, temperature, odometer, battery health and last update. Tap any button for
   its details.
 - **Optional preheat button** that runs a script of yours and turns red for 15 minutes.
+- **Optional stop charging button** that pulses green while the car is charging.
 - **Refresh button** that pulls the latest status Hyundai/Kia already has (`kia_uvo.update`). It
   never sends a *force* update, which would wake the car and drain its 12V battery.
 - **No runtime dependencies:** one JavaScript file with the icons built in.
@@ -107,7 +108,7 @@ Every option is optional.
 
 ### Status buttons (`chips`)
 
-`alerts`, `lock`, `preheat`, `climate`, `aux_battery`, `location`, `outside_temp`, `odometer`, `soh`, `updated`
+`alerts`, `lock`, `preheat`, `stop_charge`, `climate`, `aux_battery`, `location`, `outside_temp`, `odometer`, `soh`, `updated`
 
 - **`alerts`:** open doors, liftgate, hood, sunroof or windows; a charge port left open while
   unplugged; tire pressure, key fob battery, washer fluid and brake fluid warnings. These only
@@ -115,6 +116,9 @@ Every option is optional.
 - **`preheat`:** only appears if you set `entities: preheat:` to a script that starts the car's
   climate. Tapping it runs the script straight away, and the button turns red for 15 minutes after
   the script starts, wherever it was started from.
+- **`stop_charge`:** only appears while the car is charging, and only if you set `entities: stop_charge:`
+  to your charger's stop button, e.g. from the ChargePoint integration. It pulses green, and tapping it
+  presses that button straight away.
 - **`climate`:** only appears while climate control or defrost is running.
 - **`updated`:** shows how long ago the car last reported. Tapping it calls `kia_uvo.update`.
 
@@ -144,6 +148,7 @@ entities:
 | `climate_on` / `set_temp` / `defrost` | `binary_sensor.*_air_conditioner` / `sensor.*_set_temperature` / `binary_sensor.*_defrost` |
 | `engine` | `binary_sensor.*_engine` |
 | `preheat` | none; set it to your own script, e.g. `script.preheat_ioniq_5` |
+| `stop_charge` | none; set it to your charger's stop button, e.g. `button.cph50_stop_charging` |
 | `aux_battery` / `aux_fault` | `sensor.*_car_battery_level` / `binary_sensor.*_12v_battery_fault` |
 | `outside_temp` / `odometer` / `soh` | `sensor.*_outside_temperature` / `*_odometer` / `*_ev_battery_state_of_health` |
 | `tires` / `smart_key` / `washer` / `brake_fluid` | `binary_sensor.*_tire_pressure_all` / `*_smart_key_battery_warning` / `*_washer_fluid_warning` / `*_brake_fluid_warning` |

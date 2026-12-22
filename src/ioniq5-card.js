@@ -8,7 +8,7 @@
  * kia_uvo integration; anything your account does not expose is simply hidden.
  */
 
-const IONIQ5_CARD_VERSION = '1.1.0-lightblue-preheat';
+const IONIQ5_CARD_VERSION = '1.1.0-lightblue-preheat-stop-pulse';
 
 const ICONS = __ICONS__;
 
@@ -26,6 +26,7 @@ const SLOTS = {
   lock:            ['lock', 'door_lock', 'door_lock'],
   unlocked:        ['binary_sensor', 'is_locked', 'locked'],
   preheat:         ['script', 'preheat', 'preheat'],
+  stop_charge:     ['button', 'stop_charging', 'stop_charging'],
   climate_on:      ['binary_sensor', 'air_control_is_on', 'air_conditioner'],
   set_temp:        ['sensor', 'air_temperature', 'set_temperature'],
   defrost:         ['binary_sensor', 'defrost_is_on', 'defrost'],
@@ -65,7 +66,7 @@ const OPENINGS = {
 /* how long the preheat chip stays red after the script starts */
 const PREHEAT_MS = 15 * 60000;
 
-const DEFAULT_CHIPS = ['alerts', 'lock', 'preheat', 'climate', 'aux_battery', 'location', 'outside_temp', 'odometer', 'soh', 'updated'];
+const DEFAULT_CHIPS = ['alerts', 'lock', 'preheat', 'stop_charge', 'climate', 'aux_battery', 'location', 'outside_temp', 'odometer', 'soh', 'updated'];
 
 /* An original, stylised crossover — swap in a photo of your own car with `image:` */
 const CAR_SVG = `
@@ -484,6 +485,14 @@ const STYLES = css`
   .chip.active svg { fill: var(--ev-accent); opacity: 1; }
   .chip.hot { background: #d93025; color: #fff; }
   .chip.hot svg { opacity: 1; }
+  /* green overlay behind the label, so it can pulse without touching the chip's own entry animation */
+  .chip.pulse { position: relative; isolation: isolate; }
+  .chip.pulse svg { opacity: 1; }
+  .chip.pulse::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: #4caf50; opacity: .4;
+    animation: chip-pulse 2s ease-in-out infinite;
+  }
   .chip.stale { opacity: .7; }
   .chip.spin svg { animation: spin 1s linear infinite; }
 
@@ -505,6 +514,7 @@ const STYLES = css`
     100% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--ev-accent) 0%, transparent); }
   }
   @keyframes level-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+  @keyframes chip-pulse { 0%, 100% { opacity: .12; } 50% { opacity: .65; } }
   @keyframes chip-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes lamp-on { 0% { opacity: 0; } 12% { opacity: .9; } 18% { opacity: .15; } 30% { opacity: 1; } 100% { opacity: 1; } }
@@ -726,6 +736,7 @@ class Ioniq5Card extends HTMLElement {
       const act = t.dataset.act;
       if (act === 'refresh') return this._refresh(t);
       if (act === 'preheat') return this._preheat();
+      if (act === 'stop_charge') return this._stopCharge();
       if (act === 'hero') return this._moreInfo(this._map.location || this._map.battery);
       if (act === 'battery') return this._moreInfo(this._map.battery);
       if (act === 'entity') return this._moreInfo(t.dataset.entity);
@@ -763,6 +774,11 @@ class Ioniq5Card extends HTMLElement {
     if (!this._ok(s) || s.state === 'on') return;
     this._haptic();
     this._hass.callService('script', 'turn_on', {}, { entity_id: this._map.preheat }).catch(() => {});
+  }
+
+  _stopCharge() {
+    this._haptic();
+    this._hass.callService('button', 'press', {}, { entity_id: this._map.stop_charge }).catch(() => {});
   }
 
   _tween(key, el, to, digits = 0) {
@@ -956,6 +972,14 @@ class Ioniq5Card extends HTMLElement {
           clearTimeout(this._preheatTimer);
           if (hot) this._preheatTimer = setTimeout(() => { this._sig = null; this.hass = this._hass; }, left + 50);
           add({ icon: 'heatWave', text: 'Preheat', cls: hot ? 'hot' : '', act: 'preheat', entity: this._map.preheat });
+          break;
+        }
+        case 'stop_charge': {
+          // a button that was never pressed is `unknown`, so only `unavailable` hides it
+          const b = this._s('stop_charge');
+          if (b && b.state !== 'unavailable' && this._on('charging') === true) {
+            add({ icon: 'stopCircleOutline', text: 'Stop charging', cls: 'pulse', act: 'stop_charge', entity: this._map.stop_charge });
+          }
           break;
         }
         case 'climate': {
