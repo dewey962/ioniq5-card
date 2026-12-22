@@ -25,6 +25,7 @@ const SLOTS = {
   limit_dc:        ['number', 'ev_charge_limits_dc', 'dc_charging_limit'],
   lock:            ['lock', 'door_lock', 'door_lock'],
   unlocked:        ['binary_sensor', 'is_locked', 'locked'],
+  preheat:         ['script', 'preheat', 'preheat'],
   climate_on:      ['binary_sensor', 'air_control_is_on', 'air_conditioner'],
   set_temp:        ['sensor', 'air_temperature', 'set_temperature'],
   defrost:         ['binary_sensor', 'defrost_is_on', 'defrost'],
@@ -61,7 +62,10 @@ const OPENINGS = {
   win_fl: 'Window', win_fr: 'Window', win_rl: 'Window', win_rr: 'Window',
 };
 
-const DEFAULT_CHIPS = ['alerts', 'lock', 'climate', 'aux_battery', 'location', 'outside_temp', 'odometer', 'soh', 'updated'];
+/* how long the preheat chip stays red after the script starts */
+const PREHEAT_MS = 15 * 60000;
+
+const DEFAULT_CHIPS = ['alerts', 'lock', 'preheat', 'climate', 'aux_battery', 'location', 'outside_temp', 'odometer', 'soh', 'updated'];
 
 /* An original, stylised crossover — swap in a photo of your own car with `image:` */
 const CAR_SVG = `
@@ -477,6 +481,8 @@ const STYLES = css`
   .chip.warn svg { fill: var(--ev-warn); opacity: 1; }
   .chip.active { background: color-mix(in srgb, var(--ev-accent) 24%, var(--ev-surface)); }
   .chip.active svg { fill: var(--ev-accent); opacity: 1; }
+  .chip.hot { background: #d93025; color: #fff; }
+  .chip.hot svg { opacity: 1; }
   .chip.stale { opacity: .7; }
   .chip.spin svg { animation: spin 1s linear infinite; }
 
@@ -562,7 +568,7 @@ class Ioniq5Card extends HTMLElement {
   connectedCallback() {
     this._tick = setInterval(() => { this._chipSig = null; this._sig = null; if (this._hass) this.hass = this._hass; }, 60000);
   }
-  disconnectedCallback() { clearInterval(this._tick); if (this._ro) this._ro.disconnect(); }
+  disconnectedCallback() { clearInterval(this._tick); clearTimeout(this._preheatTimer); if (this._ro) this._ro.disconnect(); }
 
   /* where the headlamp sits inside the hero, so the beam can start there */
   _placeBeam() {
@@ -716,6 +722,7 @@ class Ioniq5Card extends HTMLElement {
       if (!t) return;
       const act = t.dataset.act;
       if (act === 'refresh') return this._refresh(t);
+      if (act === 'preheat') return this._preheat();
       if (act === 'hero') return this._moreInfo(this._map.location || this._map.battery);
       if (act === 'battery') return this._moreInfo(this._map.battery);
       if (act === 'entity') return this._moreInfo(t.dataset.entity);
@@ -746,6 +753,13 @@ class Ioniq5Card extends HTMLElement {
     this._hass.callService('kia_uvo', 'update', { device_id: this._deviceId })
       .catch(() => {})
       .finally(() => setTimeout(() => chip.classList.remove('spin'), 900));
+  }
+
+  _preheat() {
+    const s = this._s('preheat');
+    if (!this._ok(s) || s.state === 'on') return;
+    this._haptic();
+    this._hass.callService('script', 'turn_on', {}, { entity_id: this._map.preheat }).catch(() => {});
   }
 
   _tween(key, el, to, digits = 0) {
@@ -929,6 +943,16 @@ class Ioniq5Card extends HTMLElement {
             add({ icon: locked ? 'lock' : 'lockOpenVariant', text: locked ? 'Locked' : 'Unlocked',
               cls: locked ? '' : 'warn', entity: this._map.lock || this._map.unlocked });
           }
+          break;
+        }
+        case 'preheat': {
+          const s = this._s('preheat');
+          if (!this._ok(s)) break;
+          const left = Date.parse(s.attributes.last_triggered) + PREHEAT_MS - Date.now();
+          const hot = left > 0;
+          clearTimeout(this._preheatTimer);
+          if (hot) this._preheatTimer = setTimeout(() => { this._sig = null; this.hass = this._hass; }, left + 50);
+          add({ icon: 'carSeatHeater', text: 'Preheat', cls: hot ? 'hot' : '', act: 'preheat', entity: this._map.preheat });
           break;
         }
         case 'climate': {

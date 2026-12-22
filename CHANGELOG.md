@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+- `preheat` status button: runs a script you choose with `entities: preheat:`, and turns red for
+  15 minutes after the script starts.
+
 ## 1.1.0
 - Optional custom car image with `car_position: left` layout.
 - Headlights and taillights in dark mode, with a headlamp beam across the range and text shadows.
