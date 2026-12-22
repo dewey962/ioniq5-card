@@ -952,7 +952,7 @@ class Ioniq5Card extends HTMLElement {
           const hot = left > 0;
           clearTimeout(this._preheatTimer);
           if (hot) this._preheatTimer = setTimeout(() => { this._sig = null; this.hass = this._hass; }, left + 50);
-          add({ icon: 'carSeatHeater', text: 'Preheat', cls: hot ? 'hot' : '', act: 'preheat', entity: this._map.preheat });
+          add({ icon: 'heatWave', text: 'Preheat', cls: hot ? 'hot' : '', act: 'preheat', entity: this._map.preheat });
           break;
         }
         case 'climate': {
